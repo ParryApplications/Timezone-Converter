@@ -1,5 +1,5 @@
 # Robots.txt for Timezone Converter
-# https://timezoneconverter.parryapplications.com/
+# https://timezone-converter.parryapplications.com/
 
 User-agent: *
 Allow: /
@@ -10,7 +10,7 @@ Allow: /favicon.svg
 # Disallow nothing - all content is public and indexable
 
 # Sitemap location
-Sitemap: https://timezoneconverter.parryapplications.com/sitemap.xml
+Sitemap: https://timezone-converter.parryapplications.com/sitemap.xml
 
 # Crawl-delay (optional, adjust as needed)
 Crawl-delay: 1
