@@ -12,9 +12,6 @@ Allow: /favicon.svg
 # Sitemap location
 Sitemap: https://timezone-converter.parryapplications.com/sitemap.xml
 
-# Crawl-delay (optional, adjust as needed)
-Crawl-delay: 1
-
 # Popular search engine bots
 User-agent: Googlebot
 Allow: /
