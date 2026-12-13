@@ -35,8 +35,12 @@ A beautiful, modern, and user-friendly web application for converting time acros
 ### 🚀 Additional Features
 - **Copy to Clipboard** - One-click copy of conversion results
 - **Share Functionality** - Share conversion results using native share API or clipboard
-- **Popular Timezone Shortcuts** - Quick access to commonly used timezones (UTC, EST, PST, JST, GMT)
-- **Current Time Button** - Instantly set to current date and time
+- **Popular Timezone Shortcuts** - Quick access to Eastern, Pacific, London, Japan and UTC. Labels show the abbreviation in effect on the selected date (PST vs PDT, GMT vs BST), so they are never wrong during daylight saving
+- **12-hour / 24-hour Format** - Toggle in the navbar; defaults to your locale and is remembered. Applies to the picker, result, live clocks and copied text
+- **Readable Results** - Time, full zone name (e.g. "Pacific Daylight Time"), abbreviation with UTC offset, the date relationship to the source ("Next day (source date is Wed, Jan 15)") and direction of the difference ("12h 30m behind source")
+- **Calendar & Time Picker** - Calendar popover with month/year navigation, Today and keyboard support; time field you can type into ("3:30 pm", "1530") plus hour/minute columns and quick picks
+- **Daylight-Saving Warnings** - Tells you when a chosen local time does not exist (clocks move forward) or happens twice (clocks move back)
+- **Current Time Button** - Sets the current date and time *in the selected source timezone*
 - **Accessibility** - ARIA labels and screen reader support for better accessibility
 
 ## 🛠️ Tech Stack
@@ -112,7 +116,11 @@ Timezone-Converter/
 ├── css/
 │   └── style.css          # Custom styles and theme
 ├── js/
-│   └── app.js             # Application logic and functionality
+│   ├── app.js             # Application logic and functionality
+│   ├── datetime-picker.js # Calendar / time picker component
+│   └── tz-utils.js        # Pure helpers (formatting, abbreviations, calendar maths)
+├── tests/
+│   └── tz-utils.test.js   # Unit tests: node tests/tz-utils.test.js
 ├── favicon.svg            # Application icon
 ├── .gitignore             # Git ignore rules
 ├── LICENSE                # MIT License

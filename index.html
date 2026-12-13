@@ -153,9 +153,15 @@
                     <small class="brand-subtitle d-none d-md-block">Convert time across global timezones instantly</small>
                 </div>
             </a>
-            <button class="btn-dark-mode" id="darkModeToggle" aria-label="Toggle dark mode">
-                <i class="fas fa-moon"></i>
-            </button>
+            <div class="nav-actions">
+                <div class="format-toggle" role="group" aria-label="Time format">
+                    <button type="button" class="format-btn" data-format="12" aria-pressed="false" title="Use 12-hour time (AM/PM)">12h</button>
+                    <button type="button" class="format-btn" data-format="24" aria-pressed="false" title="Use 24-hour time">24h</button>
+                </div>
+                <button class="btn-dark-mode" id="darkModeToggle" aria-label="Toggle dark mode">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </div>
         </div>
     </nav>
 
@@ -164,7 +170,7 @@
         <div class="container">
             <!-- SEO Content Section -->
             <section class="seo-content-section" style="margin-bottom: 2rem;">
-                <h1 style="font-size: 2rem; font-weight: 700; color: var(--primary); text-align: center; margin-bottom: 1rem;">
+                <h1 style="font-size: 2rem; font-weight: 700; color: var(--primary-text); text-align: center; margin-bottom: 1rem;">
                     Free Online Timezone Converter - Convert Time Between Any Timezones
                 </h1>
                 <p style="text-align: center; color: var(--text-secondary); max-width: 800px; margin: 0 auto 1.5rem;">
@@ -204,24 +210,37 @@
                     <div class="sub-card datetime-picker">
                         <label class="form-label">Select Date & Time</label>
                         <div class="datetime-inputs">
-                            <div class="input-group mb-2">
-                                <span class="input-group-text"><i class="fas fa-calendar"></i></span>
-                                <input type="date" 
-                                       class="form-control" 
-                                       id="sourceDate"
-                                       aria-label="Source date">
+                            <!-- Date: button + calendar popover (rendered by js/datetime-picker.js) -->
+                            <div class="picker-field" id="datePicker">
+                                <button type="button" class="picker-trigger" id="dateTrigger"
+                                        aria-haspopup="dialog" aria-expanded="false" aria-label="Choose date">
+                                    <span class="picker-icon"><i class="fas fa-calendar"></i></span>
+                                    <span class="picker-value" id="dateDisplay">Select a date</span>
+                                    <i class="fas fa-chevron-down picker-caret"></i>
+                                </button>
+                                <div class="picker-popover calendar-popover" id="calendarPopover" role="dialog" aria-label="Choose date" hidden></div>
                             </div>
-                            <div class="input-group mb-2">
-                                <span class="input-group-text"><i class="fas fa-clock"></i></span>
-                                <input type="time" 
-                                       class="form-control" 
-                                       id="sourceTime"
-                                       aria-label="Source time">
+                            <!-- Time: typeable field + hour/minute popover -->
+                            <div class="picker-field" id="timePicker">
+                                <div class="picker-trigger picker-trigger-time">
+                                    <span class="picker-icon"><i class="fas fa-clock"></i></span>
+                                    <input type="text" class="picker-time-input" id="timeText"
+                                           autocomplete="off" spellcheck="false" aria-label="Time">
+                                    <button type="button" class="picker-time-toggle" id="timeToggle"
+                                            aria-haspopup="dialog" aria-expanded="false" aria-label="Open time picker">
+                                        <i class="fas fa-chevron-down picker-caret"></i>
+                                    </button>
+                                </div>
+                                <div class="picker-popover time-popover" id="timePopover" role="dialog" aria-label="Choose time" hidden></div>
                             </div>
+                            <!-- Canonical values read by app.js: YYYY-MM-DD and HH:mm (24h) -->
+                            <input type="hidden" id="sourceDate">
+                            <input type="hidden" id="sourceTime">
                         </div>
                         <button class="btn btn-outline-primary btn-sm w-100 mb-2" id="currentTimeBtn">
                             <i class="fas fa-sync-alt me-1"></i> Set to Current Time
                         </button>
+                        <div class="dst-notice" id="sourceNotice" role="status" hidden></div>
                         <div class="datetime-info">
                             <div class="info-item">
                                 <i class="fas fa-calendar-day me-1"></i>
@@ -265,11 +284,11 @@
                         <div class="popular-shortcuts mt-2">
                             <small class="text-muted d-block mb-1">Popular:</small>
                             <div class="shortcut-badges">
-                                <span class="badge shortcut-badge" data-timezone="UTC">UTC</span>
-                                <span class="badge shortcut-badge" data-timezone="America/New_York">EST</span>
-                                <span class="badge shortcut-badge" data-timezone="America/Los_Angeles">PST</span>
-                                <span class="badge shortcut-badge" data-timezone="Asia/Tokyo">JST</span>
-                                <span class="badge shortcut-badge" data-timezone="Europe/London">GMT</span>
+                                <button type="button" class="badge shortcut-badge" data-timezone="UTC" data-name="UTC">UTC</button>
+                                <button type="button" class="badge shortcut-badge" data-timezone="America/New_York" data-name="Eastern">Eastern</button>
+                                <button type="button" class="badge shortcut-badge" data-timezone="America/Los_Angeles" data-name="Pacific">Pacific</button>
+                                <button type="button" class="badge shortcut-badge" data-timezone="Asia/Tokyo" data-name="Japan">Japan</button>
+                                <button type="button" class="badge shortcut-badge" data-timezone="Europe/London" data-name="London">London</button>
                             </div>
                         </div>
                     </div>
@@ -281,6 +300,7 @@
                             <div class="converted-datetime">
                                 <h3 class="result-time" id="resultTime">--:--</h3>
                                 <p class="result-date" id="resultDate">Select timezones to convert</p>
+                                <p class="result-zone" id="resultZone"></p>
                             </div>
                             <div class="result-info">
                                 <div class="info-item">
@@ -354,14 +374,14 @@
             
             <!-- SEO Information Section -->
             <section class="seo-info-section" style="margin-top: 3rem; padding: 2rem; background: var(--card-bg); border-radius: var(--radius-lg); box-shadow: var(--shadow-md);">
-                <h2 style="font-size: 1.75rem; font-weight: 600; color: var(--primary); margin-bottom: 1.5rem; text-align: center;">
+                <h2 style="font-size: 1.75rem; font-weight: 600; color: var(--primary-text); margin-bottom: 1.5rem; text-align: center;">
                     About Our Timezone Converter Tool
                 </h2>
                 
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; margin-bottom: 2rem;">
                     <div>
                         <h3 style="font-size: 1.25rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.75rem;">
-                            <i class="fas fa-clock me-2" style="color: var(--primary);"></i>What is a Timezone Converter?
+                            <i class="fas fa-clock me-2" style="color: var(--primary-text);"></i>What is a Timezone Converter?
                         </h3>
                         <p style="color: var(--text-secondary); line-height: 1.6;">
                             A timezone converter is an essential tool that helps you convert time between different time zones around the world. Our free online timezone converter makes it easy to schedule international meetings, plan travel itineraries, and coordinate with teams across multiple time zones. Simply select your source timezone and destination timezone to get instant, accurate time conversions.
@@ -370,7 +390,7 @@
                     
                     <div>
                         <h3 style="font-size: 1.25rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.75rem;">
-                            <i class="fas fa-globe me-2" style="color: var(--primary);"></i>Key Features
+                            <i class="fas fa-globe me-2" style="color: var(--primary-text);"></i>Key Features
                         </h3>
                         <ul style="color: var(--text-secondary); line-height: 1.8;">
                             <li><strong>Live Clock Display:</strong> Real-time clocks for both source and destination timezones</li>
@@ -383,7 +403,7 @@
                     
                     <div>
                         <h3 style="font-size: 1.25rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.75rem;">
-                            <i class="fas fa-users me-2" style="color: var(--primary);"></i>Who Uses Timezone Converters?
+                            <i class="fas fa-users me-2" style="color: var(--primary-text);"></i>Who Uses Timezone Converters?
                         </h3>
                         <p style="color: var(--text-secondary); line-height: 1.6;">
                             Our timezone converter is perfect for remote workers, international business professionals, travelers, event planners, and anyone coordinating across different time zones. Whether you're scheduling a Zoom meeting between New York and Tokyo, planning a flight from London to Sydney, or managing a global team, our tool provides accurate timezone conversions instantly.
@@ -393,7 +413,7 @@
                 
                 <div style="background: var(--bg-secondary); padding: 1.5rem; border-radius: var(--radius-md); margin-top: 2rem;">
                     <h3 style="font-size: 1.25rem; font-weight: 600; color: var(--text-primary); margin-bottom: 1rem;">
-                        <i class="fas fa-question-circle me-2" style="color: var(--primary);"></i>How to Use This Timezone Converter
+                        <i class="fas fa-question-circle me-2" style="color: var(--primary-text);"></i>How to Use This Timezone Converter
                     </h3>
                     <ol style="color: var(--text-secondary); line-height: 1.8; padding-left: 1.5rem;">
                         <li><strong>Select Source Timezone:</strong> Choose the timezone you're converting from (auto-detected by default)</li>
@@ -406,7 +426,7 @@
                 
                 <div style="margin-top: 2rem; padding: 1.5rem; background: linear-gradient(135deg, rgba(37, 99, 235, 0.05) 0%, rgba(14, 165, 233, 0.05) 100%); border-radius: var(--radius-md); border-left: 4px solid var(--primary);">
                     <h3 style="font-size: 1.25rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.75rem;">
-                        <i class="fas fa-lightbulb me-2" style="color: var(--primary);"></i>Common Timezone Conversions
+                        <i class="fas fa-lightbulb me-2" style="color: var(--primary-text);"></i>Common Timezone Conversions
                     </h3>
                     <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 0.5rem;">
                         Popular timezone conversions include: <strong>EST to PST</strong>, <strong>GMT to IST</strong>, <strong>UTC to local time</strong>, <strong>New York to London</strong>, <strong>Los Angeles to Tokyo</strong>, <strong>Sydney to New York</strong>, and many more. Our converter supports all IANA timezone database entries for comprehensive global coverage.
@@ -456,6 +476,8 @@
     <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.9/plugin/timezone.js"></script>
     
     <!-- Custom JavaScript -->
+    <script src="js/tz-utils.js"></script>
+    <script src="js/datetime-picker.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>

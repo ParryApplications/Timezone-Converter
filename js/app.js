@@ -12,7 +12,16 @@ const AppState = {
     sourceDateTime: null,
     favorites: [],
     darkMode: false,
+    timeFormat: '24',      // '12' | '24' (display only; internal values are always 24h)
+    picker: null,          // DateTimePicker instance
+    lastResult: null,      // { text } for copy / share
     clockInterval: null
+};
+
+// Browsers sometimes report legacy IANA names; map the ones we list under a newer name.
+const TIMEZONE_ALIASES = {
+    'Asia/Calcutta': 'Asia/Kolkata',
+    'America/Argentina/Buenos_Aires': 'America/Buenos_Aires'
 };
 
 // ============================================================================
@@ -116,6 +125,8 @@ const elements = {
     sourceOffset: document.getElementById('sourceOffset'),
     resultTime: document.getElementById('resultTime'),
     resultDate: document.getElementById('resultDate'),
+    resultZone: document.getElementById('resultZone'),
+    sourceNotice: document.getElementById('sourceNotice'),
     resultDay: document.getElementById('resultDay'),
     resultOffset: document.getElementById('resultOffset'),
     dayIndicator: document.getElementById('dayIndicator'),
@@ -151,6 +162,22 @@ function init() {
     
     // Set current year in footer
     elements.currentYear.textContent = new Date().getFullYear();
+    
+    // Time format (12h / 24h): saved choice, otherwise the user's locale default
+    AppState.timeFormat = loadTimeFormat();
+    updateTimeFormatButtons();
+    
+    // Date & time picker (reads/writes the hidden #sourceDate / #sourceTime inputs)
+    AppState.picker = new DateTimePicker({
+        dateInput: elements.sourceDate,
+        timeInput: elements.sourceTime,
+        getFormat: () => AppState.timeFormat,
+        getTodayISO: () => getNowInSourceZone().format('YYYY-MM-DD'),
+        getNow: () => {
+            const now = getNowInSourceZone();
+            return { hour: now.hour(), minute: now.minute() };
+        }
+    });
     
     // Populate timezone dropdowns
     populateTimezoneSelectors();
@@ -313,7 +340,8 @@ function filterDropdownOptions(type, searchTerm) {
 // ============================================================================
 function detectUserTimezone() {
     try {
-        const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const rawTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const userTimezone = TIMEZONE_ALIASES[rawTimezone] || rawTimezone;
         elements.detectedTimezone.textContent = userTimezone;
         
         // Find the label for the detected timezone
@@ -332,22 +360,65 @@ function detectUserTimezone() {
 // ============================================================================
 // Date/Time Management
 // ============================================================================
+/**
+ * "Now" as seen in the selected source timezone (falls back to the device zone
+ * when no zone is selected yet). Using the source zone matters: if the source is
+ * Tokyo, "current time" must be Tokyo's current time, not the device's.
+ */
+function getNowInSourceZone() {
+    try {
+        if (AppState.sourceTimezone) {
+            return dayjs().tz(AppState.sourceTimezone);
+        }
+    } catch (error) {
+        console.error('Error reading current time for source timezone:', error);
+    }
+    return dayjs();
+}
+
 function setCurrentDateTime() {
-    const now = new Date();
+    const now = getNowInSourceZone();
     
-    // Format date as YYYY-MM-DD
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    elements.sourceDate.value = `${year}-${month}-${day}`;
+    // Canonical values: YYYY-MM-DD and HH:mm (24h)
+    elements.sourceDate.value = now.format('YYYY-MM-DD');
+    elements.sourceTime.value = now.format('HH:mm');
     
-    // Format time as HH:MM
-    const hours = String(now.getHours()).padStart(2, '0');
-    const minutes = String(now.getMinutes()).padStart(2, '0');
-    elements.sourceTime.value = `${hours}:${minutes}`;
-    
+    if (AppState.picker) AppState.picker.sync();
     updateSourceInfo();
     performConversion();
+}
+
+// ============================================================================
+// Time Format (12h / 24h)
+// ============================================================================
+function loadTimeFormat() {
+    try {
+        const saved = localStorage.getItem('tzc_timeFormat');
+        if (saved === '12' || saved === '24') return saved;
+    } catch (error) {
+        // localStorage can be unavailable (private mode); fall through to default
+    }
+    return TZUtils.detectDefaultTimeFormat();
+}
+
+function updateTimeFormatButtons() {
+    document.querySelectorAll('.format-btn').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.format === AppState.timeFormat));
+    });
+}
+
+function setTimeFormat(format) {
+    if (format !== '12' && format !== '24') return;
+    AppState.timeFormat = format;
+    try {
+        localStorage.setItem('tzc_timeFormat', format);
+    } catch (error) {
+        // not critical
+    }
+    updateTimeFormatButtons();
+    if (AppState.picker) AppState.picker.sync();
+    performConversion();
+    updateLiveClocks();
 }
 
 // ============================================================================
@@ -405,10 +476,15 @@ function setupEventListeners() {
         elements.addFavoriteBtn.addEventListener('click', addToFavorites);
     }
     
+    // 12h / 24h toggle
+    document.querySelectorAll('.format-btn').forEach(btn => {
+        btn.addEventListener('click', () => setTimeFormat(btn.dataset.format));
+    });
+    
     // Popular timezone shortcuts
     document.querySelectorAll('.shortcut-badge').forEach(badge => {
         badge.addEventListener('click', (e) => {
-            const timezone = e.target.dataset.timezone;
+            const timezone = e.currentTarget.dataset.timezone;
             const tzData = timezones.find(tz => tz.value === timezone);
             const label = tzData ? tzData.label : timezone;
             selectTimezone('dest', timezone, label);
@@ -428,10 +504,86 @@ function handleDateTimeChange() {
 }
 
 // ============================================================================
+// Display helpers
+// ============================================================================
+
+/** "PDT · UTC-07:00" (chip) or "PDT (UTC-07:00)" (text); just the offset if no abbreviation exists. */
+function describeZone(abbr, offsetMinutes, style) {
+    const offset = TZUtils.formatOffset(offsetMinutes);
+    if (!abbr || abbr === offset) return offset;
+    return style === 'text' ? `${abbr} (${offset})` : `${abbr} · ${offset}`;
+}
+
+/** Popular-timezone badges show the abbreviation in effect on the selected date (PST vs PDT, GMT vs BST ...). */
+function updateShortcutBadges() {
+    let reference = new Date();
+    try {
+        if (elements.sourceDate.value && elements.sourceTime.value && AppState.sourceTimezone) {
+            const m = dayjs.tz(`${elements.sourceDate.value}T${elements.sourceTime.value}`, AppState.sourceTimezone);
+            if (m.isValid()) reference = m.toDate();
+        }
+    } catch (error) {
+        // keep "now" as the reference
+    }
+    
+    document.querySelectorAll('.shortcut-badge').forEach(badge => {
+        const timezone = badge.dataset.timezone;
+        const name = badge.dataset.name || timezone;
+        try {
+            const offset = dayjs(reference).tz(timezone).utcOffset();
+            const abbr = TZUtils.getAbbreviation(timezone, reference, offset);
+            const longName = TZUtils.getLongZoneName(timezone, reference) || name;
+            badge.textContent = (!abbr || abbr === name || abbr.startsWith('UTC')) ? name : `${name} · ${abbr}`;
+            badge.title = `${longName} (${TZUtils.formatOffset(offset)}). Click to convert to this timezone.`;
+        } catch (error) {
+            badge.textContent = name;
+        }
+    });
+}
+
+/**
+ * Warns when the typed local time does not exist (clocks jump forward) or
+ * happens twice (clocks go back) in the source timezone on that date.
+ */
+function updateSourceNotice(sourceMoment) {
+    const notice = elements.sourceNotice;
+    if (!notice) return;
+    
+    const typed = elements.sourceTime.value;
+    const actual = sourceMoment.format('HH:mm');
+    const city = TZUtils.cityFromZone(AppState.sourceTimezone);
+    let message = '';
+    
+    if (typed !== actual) {
+        const [h, m] = actual.split(':').map(Number);
+        message = `${TZUtils.formatClock(...typed.split(':').map(Number), AppState.timeFormat)} does not exist in ${city} on this date `
+            + `(clocks move forward). Using ${TZUtils.formatClock(h, m, AppState.timeFormat)} instead.`;
+    } else {
+        // The same wall-clock time repeats when clocks go back. Re-resolve the zone for instants
+        // 30/60 minutes either side (shifts are 30 or 60 min); a repeat means the time is ambiguous.
+        // (Day.js keeps a fixed offset after add/subtract, so go via the timestamp, not the moment.)
+        const local = sourceMoment.format('YYYY-MM-DD HH:mm');
+        const repeats = [-60, -30, 30, 60].some(minutes =>
+            dayjs(sourceMoment.valueOf() + minutes * 60000).tz(AppState.sourceTimezone).format('YYYY-MM-DD HH:mm') === local
+        );
+        if (repeats) {
+            message = `This time happens twice in ${city} on this date (clocks move back). `
+                + `Using UTC${sourceMoment.format('Z')}.`;
+        }
+    }
+    
+    notice.textContent = message;
+    notice.hidden = !message;
+}
+
+// ============================================================================
 // Source Info Update
 // ============================================================================
 function updateSourceInfo() {
+    updateShortcutBadges();
+    
     if (!elements.sourceDate.value || !elements.sourceTime.value || !AppState.sourceTimezone) {
+        if (elements.sourceNotice) elements.sourceNotice.hidden = true;
         return;
     }
     
@@ -442,9 +594,12 @@ function updateSourceInfo() {
         // Update day of week
         elements.sourceDay.textContent = sourceMoment.format('dddd');
         
-        // Update UTC offset
-        const offset = sourceMoment.format('Z');
-        elements.sourceOffset.textContent = `UTC${offset}`;
+        // Update zone abbreviation + UTC offset (e.g. "IST · UTC+05:30")
+        const offsetMinutes = sourceMoment.utcOffset();
+        const abbr = TZUtils.getAbbreviation(AppState.sourceTimezone, sourceMoment.toDate(), offsetMinutes);
+        elements.sourceOffset.textContent = describeZone(abbr, offsetMinutes, 'chip');
+        
+        updateSourceNotice(sourceMoment);
     } catch (error) {
         console.error('Error updating source info:', error);
     }
@@ -466,66 +621,57 @@ function performConversion() {
     }
     
     try {
-        // Create datetime string
+        const format = AppState.timeFormat;
+        
+        // Parse in source timezone, then convert to destination timezone
         const dateTimeStr = `${elements.sourceDate.value}T${elements.sourceTime.value}`;
-        
-        // Parse in source timezone
         const sourceMoment = dayjs.tz(dateTimeStr, AppState.sourceTimezone);
-        
-        // Convert to destination timezone
+        if (!sourceMoment.isValid()) {
+            resetResultDisplay();
+            return;
+        }
         const destMoment = sourceMoment.tz(AppState.destTimezone);
+        const instant = sourceMoment.toDate();
         
-        // Update result display
-        elements.resultTime.textContent = destMoment.format('HH:mm');
+        const sourceOffset = sourceMoment.utcOffset();
+        const destOffset = destMoment.utcOffset();
+        const sourceAbbr = TZUtils.getAbbreviation(AppState.sourceTimezone, instant, sourceOffset);
+        const destAbbr = TZUtils.getAbbreviation(AppState.destTimezone, instant, destOffset);
+        
+        const sourceISO = sourceMoment.format('YYYY-MM-DD');
+        const destISO = destMoment.format('YYYY-MM-DD');
+        const sourceClock = TZUtils.formatClock(sourceMoment.hour(), sourceMoment.minute(), format);
+        const destClock = TZUtils.formatClock(destMoment.hour(), destMoment.minute(), format);
+        
+        // Result display
+        elements.resultTime.textContent = destClock;
         elements.resultDate.textContent = destMoment.format('MMMM D, YYYY');
         elements.resultDay.textContent = destMoment.format('dddd');
+        elements.resultOffset.textContent = describeZone(destAbbr, destOffset, 'chip');
+        elements.resultZone.textContent = TZUtils.getLongZoneName(AppState.destTimezone, instant)
+            || TZUtils.cityFromZone(AppState.destTimezone);
         
-        // Update UTC offset
-        const offset = destMoment.format('Z');
-        elements.resultOffset.textContent = `UTC${offset}`;
+        // Day relationship (calendar dates compared directly, so DST days can't skew it)
+        const dayDiff = TZUtils.calendarDayDiff(sourceISO, destISO);
+        elements.dayIndicatorText.textContent = TZUtils.describeDayDifference(dayDiff, sourceISO);
+        elements.dayIndicator.style.display = dayDiff === 0 ? 'none' : 'flex';
         
-        // Calculate day difference
-        const sourceDayStart = sourceMoment.startOf('day');
-        const destDayStart = destMoment.startOf('day');
-        const dayDiff = destDayStart.diff(sourceDayStart, 'day');
+        // Time difference, with direction
+        elements.timeDifferenceText.textContent = TZUtils.describeOffsetDifference(sourceOffset, destOffset);
         
-        // Update day indicator
-        if (dayDiff === 0) {
-            elements.dayIndicatorText.textContent = 'Same day';
-            elements.dayIndicator.style.display = 'none';
-        } else if (dayDiff === 1) {
-            elements.dayIndicatorText.textContent = 'Next day';
-            elements.dayIndicator.style.display = 'flex';
-        } else if (dayDiff === -1) {
-            elements.dayIndicatorText.textContent = 'Previous day';
-            elements.dayIndicator.style.display = 'flex';
-        } else if (dayDiff > 1) {
-            elements.dayIndicatorText.textContent = `${dayDiff} days ahead`;
-            elements.dayIndicator.style.display = 'flex';
-        } else {
-            elements.dayIndicatorText.textContent = `${Math.abs(dayDiff)} days behind`;
-            elements.dayIndicator.style.display = 'flex';
-        }
-        
-        // Calculate time difference
-        const hoursDiff = Math.abs(sourceMoment.utcOffset() - destMoment.utcOffset()) / 60;
-        const hours = Math.floor(hoursDiff);
-        const minutes = Math.round((hoursDiff - hours) * 60);
-        
-        if (hours === 0 && minutes === 0) {
-            elements.timeDifferenceText.textContent = 'No time difference';
-        } else if (minutes === 0) {
-            elements.timeDifferenceText.textContent = `${hours} hour${hours !== 1 ? 's' : ''} difference`;
-        } else {
-            elements.timeDifferenceText.textContent = `${hours}h ${minutes}m difference`;
-        }
+        // Text used by Copy / Share
+        AppState.lastResult = {
+            text: `${TZUtils.formatDateShort(sourceISO)} · ${sourceClock} ${describeZone(sourceAbbr, sourceOffset, 'text')} — ${TZUtils.cityFromZone(AppState.sourceTimezone)}\n`
+                + `= ${TZUtils.formatDateShort(destISO)} · ${destClock} ${describeZone(destAbbr, destOffset, 'text')} — ${TZUtils.cityFromZone(AppState.destTimezone)}`
+        };
         
         // Enable action buttons
         elements.copyBtn.disabled = false;
         elements.shareBtn.disabled = false;
         
         // Update ARIA live region
-        elements.conversionStatus.textContent = `Converted to ${destMoment.format('HH:mm on MMMM D, YYYY')}`;
+        elements.conversionStatus.textContent =
+            `Converted to ${destClock} ${destAbbr} on ${destMoment.format('MMMM D, YYYY')}`;
         
     } catch (error) {
         console.error('Conversion error:', error);
@@ -540,10 +686,12 @@ function performConversion() {
 function resetResultDisplay() {
     elements.resultTime.textContent = '--:--';
     elements.resultDate.textContent = 'Select timezones to convert';
+    elements.resultZone.textContent = '';
     elements.resultDay.textContent = '--';
     elements.resultOffset.textContent = '--';
     elements.dayIndicator.style.display = 'none';
     elements.timeDifferenceText.textContent = '--';
+    AppState.lastResult = null;
     elements.copyBtn.disabled = true;
     elements.shareBtn.disabled = true;
 }
@@ -590,29 +738,47 @@ function startLiveClocks() {
     AppState.clockInterval = setInterval(updateLiveClocks, 1000);
 }
 
+function formatLiveClock(timezone) {
+    const now = dayjs().tz(timezone);
+    return TZUtils.formatClockWithSeconds(now.hour(), now.minute(), now.second(), AppState.timeFormat);
+}
+
 function updateLiveClocks() {
-    if (AppState.sourceTimezone) {
-        const sourceTime = dayjs().tz(AppState.sourceTimezone).format('HH:mm:ss');
-        elements.sourceClock.textContent = sourceTime;
-    } else {
-        elements.sourceClock.textContent = '--:--:--';
-    }
-    
-    if (AppState.destTimezone) {
-        const destTime = dayjs().tz(AppState.destTimezone).format('HH:mm:ss');
-        elements.destClock.textContent = destTime;
-    } else {
-        elements.destClock.textContent = '--:--:--';
-    }
+    const placeholder = AppState.timeFormat === '12' ? '--:--:-- --' : '--:--:--';
+    elements.sourceClock.textContent = AppState.sourceTimezone ? formatLiveClock(AppState.sourceTimezone) : placeholder;
+    elements.destClock.textContent = AppState.destTimezone ? formatLiveClock(AppState.destTimezone) : placeholder;
 }
 
 // ============================================================================
 // Copy Result
 // ============================================================================
+/** Clipboard write with a fallback for non-secure contexts where navigator.clipboard is missing. */
+function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try {
+            document.execCommand('copy') ? resolve() : reject(new Error('copy command rejected'));
+        } catch (error) {
+            reject(error);
+        } finally {
+            document.body.removeChild(area);
+        }
+    });
+}
+
 function copyResult() {
-    const resultText = `${elements.resultTime.textContent} on ${elements.resultDate.textContent} (${elements.resultDay.textContent})`;
+    if (!AppState.lastResult) return;
     
-    navigator.clipboard.writeText(resultText).then(() => {
+    copyText(AppState.lastResult.text).then(() => {
         showToast('Result copied to clipboard!', 'success');
     }).catch(err => {
         console.error('Copy failed:', err);
@@ -624,7 +790,9 @@ function copyResult() {
 // Share Result
 // ============================================================================
 function shareResult() {
-    const shareText = `${elements.resultTime.textContent} on ${elements.resultDate.textContent} (${AppState.destTimezone})`;
+    if (!AppState.lastResult) return;
+    
+    const shareText = AppState.lastResult.text;
     const shareUrl = window.location.href;
     
     if (navigator.share) {
@@ -646,7 +814,7 @@ function shareResult() {
 }
 
 function fallbackShare(text) {
-    navigator.clipboard.writeText(text).then(() => {
+    copyText(text).then(() => {
         showToast('Result copied to clipboard for sharing!', 'success');
     }).catch(err => {
         console.error('Fallback share failed:', err);

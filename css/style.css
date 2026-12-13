@@ -25,7 +25,12 @@
     /* Text Colors */
     --text-primary: #0F172A;
     --text-secondary: #475569;
-    --text-muted: #94A3B8;
+    --text-muted: #51607A;
+    
+    /* Text-safe variants of brand colours (>= 4.5:1 contrast on this theme's surfaces) */
+    --primary-text: #1D4ED8;
+    --teal-text: #0B6B63;
+    --accent-strong: #0369A1;
     
     /* Border Colors */
     --border-color: #E2E8F0;
@@ -77,9 +82,15 @@ body.dark-mode {
     
     --text-primary: #F8FAFC;
     --text-secondary: #CBD5E1;
-    --text-muted: #64748B;
+    --text-muted: #94A3B8;
+    
+    --primary-text: #60A5FA;
+    --teal-text: #5EEAD4;
+    --accent-strong: #0369A1;
     
     --border-color: #334155;
+    
+    color-scheme: dark;
     
     --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.4);
@@ -130,14 +141,14 @@ body {
     align-items: center;
     gap: 0.5rem;
     font-weight: var(--font-bold);
-    color: var(--primary);
+    color: var(--primary-text);
     text-decoration: none;
     transition: transform var(--transition-fast);
 }
 
 .navbar-brand:hover {
     transform: scale(1.02);
-    color: var(--primary-dark);
+    color: var(--primary-text);
 }
 
 .navbar-brand i {
@@ -226,7 +237,7 @@ body {
 }
 
 .card-header {
-    color: var(--primary);
+    color: var(--primary-text);
     font-weight: var(--font-semibold);
     font-size: 1.1rem;
     margin-bottom: 0.5rem;
@@ -310,7 +321,7 @@ body {
 }
 
 .dropdown-icon {
-    color: var(--primary);
+    color: var(--primary-text);
     transition: transform var(--transition-fast);
     margin-left: 0.5rem;
 }
@@ -407,7 +418,7 @@ body {
 
 .dropdown-option.selected {
     background: rgba(37, 99, 235, 0.1);
-    color: var(--primary);
+    color: var(--primary-text);
     font-weight: var(--font-semibold);
     border-left-color: var(--primary);
 }
@@ -444,7 +455,7 @@ body {
     background: rgba(37, 99, 235, 0.1);
     padding: 0.5rem;
     border-radius: var(--radius-sm);
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 0.85rem;
 }
 
@@ -471,7 +482,10 @@ body {
 .shortcut-badge {
     background: var(--primary);
     color: white;
-    padding: 0.25rem 0.75rem;
+    border: none;
+    font-family: inherit;
+    font-weight: var(--font-medium);
+    padding: 0.35rem 0.75rem;
     border-radius: var(--radius-sm);
     cursor: pointer;
     transition: all var(--transition-fast);
@@ -596,8 +610,8 @@ body {
 .result-time {
     font-size: 2.5rem;
     font-weight: var(--font-bold);
-    color: var(--primary);
-    margin-bottom: 0.5rem;
+    color: var(--primary-text);
+    margin-bottom: 0.25rem;
     animation: fadeIn 0.5s ease-in;
 }
 
@@ -608,7 +622,7 @@ body {
 }
 
 .day-indicator {
-    background: var(--accent);
+    background: var(--accent-strong);
     color: white;
     padding: 0.75rem;
     border-radius: var(--radius-sm);
@@ -629,8 +643,8 @@ body {
 }
 
 .time-difference {
-    background: rgba(20, 184, 166, 0.1);
-    color: var(--accent-alt);
+    background: rgba(20, 184, 166, 0.12);
+    color: var(--teal-text);
     padding: 0.75rem;
     border-radius: var(--radius-sm);
     font-weight: var(--font-medium);
@@ -704,7 +718,7 @@ body {
 .clock-time {
     font-size: 1.25rem;
     font-weight: var(--font-bold);
-    color: var(--primary);
+    color: var(--primary-text);
     font-family: 'Courier New', monospace;
 }
 
@@ -729,7 +743,7 @@ body {
 }
 
 .modal-title {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 
 .favorites-list {
@@ -790,7 +804,7 @@ body {
 }
 
 .footer-content i {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 
 /* ============================================
@@ -818,6 +832,428 @@ body {
 
 .toast-body {
     padding: 1rem;
+}
+
+/* ============================================
+   15b. THEME FIXES (Bootstrap defaults that ignore our variables)
+   ============================================ */
+
+.text-muted {
+    color: var(--text-muted) !important;
+}
+
+body.dark-mode .btn-outline-primary {
+    --bs-btn-color: #60A5FA;
+    --bs-btn-border-color: #60A5FA;
+    --bs-btn-hover-bg: var(--primary);
+    --bs-btn-hover-border-color: var(--primary);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: var(--primary);
+    --bs-btn-active-border-color: var(--primary);
+    --bs-btn-active-color: #fff;
+}
+
+body.dark-mode .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+body.dark-mode .btn-close-white {
+    filter: none;
+}
+
+/* ============================================
+   15c. NAVBAR ACTIONS & TIME FORMAT TOGGLE
+   ============================================ */
+
+.nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.format-toggle {
+    display: inline-flex;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 3px;
+}
+
+.format-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: var(--font-semibold);
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.format-btn:hover {
+    color: var(--text-primary);
+}
+
+.format-btn[aria-pressed="true"] {
+    background: var(--primary);
+    color: #fff;
+}
+
+/* ============================================
+   15d. DATE & TIME PICKER
+   ============================================ */
+
+.picker-field {
+    position: relative;
+}
+
+.picker-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    border: 2px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0.35rem 0.5rem 0.35rem 0.35rem;
+    font-family: inherit;
+    font-size: 1rem;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.picker-trigger:hover,
+.picker-trigger:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.picker-trigger:focus-within {
+    outline: none;
+}
+
+.picker-icon {
+    background: var(--primary);
+    color: #fff;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.picker-value {
+    flex: 1;
+    font-weight: var(--font-medium);
+}
+
+.picker-value.is-placeholder {
+    color: var(--text-muted);
+    font-weight: var(--font-regular);
+}
+
+.picker-caret {
+    color: var(--primary-text);
+    font-size: 0.8rem;
+}
+
+.picker-time-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: var(--font-medium);
+    padding: 0.4rem 0;
+}
+
+.picker-time-input:focus {
+    outline: none;
+}
+
+.picker-time-input::placeholder {
+    color: var(--text-muted);
+    font-weight: var(--font-regular);
+}
+
+.picker-trigger-time:has(.picker-time-input[aria-invalid="true"]) {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+}
+
+.picker-time-toggle {
+    border: none;
+    background: transparent;
+    padding: 0.5rem 0.6rem;
+    cursor: pointer;
+    border-radius: 0.4rem;
+}
+
+.picker-time-toggle:hover {
+    background: rgba(37, 99, 235, 0.1);
+}
+
+.picker-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 1100;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    border: 2px solid var(--primary);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-xl);
+    padding: 0.75rem;
+    min-width: 100%;
+}
+
+.picker-popover[hidden] {
+    display: none;
+}
+
+.picker-popover.drop-up {
+    top: auto;
+    bottom: calc(100% + 6px);
+}
+
+.calendar-popover {
+    width: 19rem;
+    max-width: 100%;
+}
+
+.cal-header {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    margin-bottom: 0.5rem;
+}
+
+.cal-title {
+    flex: 1;
+    text-align: center;
+    font-weight: var(--font-semibold);
+}
+
+.cal-nav {
+    border: none;
+    background: transparent;
+    color: var(--primary-text);
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.4rem;
+    cursor: pointer;
+}
+
+.cal-nav:hover {
+    background: rgba(37, 99, 235, 0.12);
+}
+
+.cal-weekdays,
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+.cal-weekdays span {
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: var(--font-semibold);
+    color: var(--text-muted);
+    padding: 0.25rem 0;
+}
+
+.cal-day {
+    border: 2px solid transparent;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.9rem;
+    aspect-ratio: 1;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.cal-day:hover {
+    background: rgba(37, 99, 235, 0.12);
+}
+
+.cal-day.is-outside {
+    color: var(--text-muted);
+}
+
+.cal-day.is-today {
+    border-color: var(--primary);
+    font-weight: var(--font-bold);
+}
+
+.cal-day.is-selected {
+    background: var(--primary);
+    color: #fff;
+    font-weight: var(--font-bold);
+}
+
+.cal-footer,
+.tp-footer {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.cal-today-btn,
+.tp-now {
+    border: none;
+    background: transparent;
+    color: var(--primary-text);
+    font-family: inherit;
+    font-weight: var(--font-semibold);
+    padding: 0.35rem 0.6rem;
+    border-radius: 0.4rem;
+    cursor: pointer;
+}
+
+.cal-today-btn:hover,
+.tp-now:hover {
+    background: rgba(37, 99, 235, 0.12);
+}
+
+.tp-done {
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    font-family: inherit;
+    font-weight: var(--font-semibold);
+    padding: 0.35rem 1rem;
+    border-radius: 0.4rem;
+    cursor: pointer;
+}
+
+.tp-done:hover {
+    background: var(--primary-dark);
+}
+
+.time-popover {
+    width: 18rem;
+    max-width: 100%;
+}
+
+.tp-columns {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.tp-col-wrap {
+    flex: 1;
+    min-width: 0;
+}
+
+.tp-col-title {
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: var(--font-semibold);
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.tp-col {
+    position: relative;
+    height: 11rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-right: 2px;
+}
+
+.tp-col-period {
+    height: auto;
+}
+
+.tp-item {
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.95rem;
+    padding: 0.4rem 0;
+    border-radius: 0.4rem;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.tp-item:hover {
+    background: rgba(37, 99, 235, 0.12);
+}
+
+.tp-item.is-selected {
+    background: var(--primary);
+    color: #fff;
+    font-weight: var(--font-bold);
+}
+
+.tp-quick-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.6rem;
+}
+
+.tp-quick {
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.8rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.tp-quick:hover {
+    border-color: var(--primary);
+    color: var(--primary-text);
+}
+
+.dst-notice {
+    background: rgba(245, 158, 11, 0.15);
+    border-left: 4px solid var(--warning);
+    color: var(--text-primary);
+    border-radius: var(--radius-sm);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    margin-top: 0.5rem;
+}
+
+.dst-notice[hidden] {
+    display: none;
+}
+
+.result-zone {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    margin: 0.25rem 0 0;
+    min-height: 1.35em;
+}
+
+@media (max-width: 767px) {
+    .nav-actions {
+        gap: 0.5rem;
+    }
+
+    .calendar-popover,
+    .time-popover {
+        width: 100%;
+    }
 }
 
 /* ============================================
